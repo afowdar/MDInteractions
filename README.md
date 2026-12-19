@@ -238,7 +238,7 @@ mean_distance \
   - For inter-protein interactions, they refer to the atom name or comma-separated atom names of interacting pairs between **different groups**.            
 - You can specify the **same atom name** for both groups (e.g., `"CB"`) or **different atom names** (e.g., `"CA"` vs `"CB"`) depending on your analysis goals.
 - The `residue_specific_atoms` parameter should be provided as a **Python list of tuples** (e.g., `[("GLY", "CA"), ("ALA", "CB")]`) when using the Python API, and as a **JSON-formatted string** (e.g., `'[["GLY", "CA"], ["ALA", "CB"]]'`) when using the command-line interface.
-- By default, the output file is saved in the same directory as the gro_file, unless an alternative location or file path is specified via the --output_file command-line flag or the output_file="<path>" keyword argument.
+- By default, the output file is saved in the same directory as the gro_file, unless an alternative directory location is specified via the --output_dir command-line flag or the output_dir="<path>" keyword argument.
 
 ## Protein ligand interactions
 ```bash
