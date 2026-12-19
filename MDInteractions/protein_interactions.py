@@ -23,7 +23,7 @@ class ProteinInteractionAnalyzer:
                  group_ID: int = None, group1_ID: int = None, group2_ID: int = None,
                  group1_atom_name: str = "", group2_atom_name: str = "",
                  give_res_name: bool = False, give_atom_name: bool = False,
-                 residue_specific_atoms=None, output_file= None):
+                 residue_specific_atoms=None, output_dir= None):
         """
         Initializes the ProteinInteractionAnalyzer with necessary files, parameters, and MDAnalysis universe.
         Validates the existence of input files and determines whether intra- or inter-group analysis will be performed.
@@ -43,7 +43,7 @@ class ProteinInteractionAnalyzer:
             give_res_name (bool, optional): Whether to output residue names.
             give_atom_name (bool, optional): Whether to output atom names.
             residue_specific_atoms (list[tuple], optional): Custom atom names per residue.
-            output_file (str | Path, optional): Filename to save the output.
+            output_dir (str | Path, optional): Directory to save output files. Defaults to the GRO file directory.
         """
         
         # Convert file paths to Path objects
@@ -96,8 +96,9 @@ class ProteinInteractionAnalyzer:
                 atoms = entry[1:]
                 self.residue_specific_atoms[resname] = atoms
 
-        # Optional output file path
-        self.output_file = Path(output_file) if output_file is not None else None
+        # Output directory
+        self.output_dir = Path(output_dir) if output_dir is not None else self.gro_file.parent
+        self.output_dir.mkdir(parents=True, exist_ok=True)
 
         # Internal variables
         self.universe = None
@@ -253,6 +254,27 @@ class ProteinInteractionAnalyzer:
         for frame_dict in all_pairs_counts:
             for key, count in frame_dict.items():
                 combined_counts[key] += count
+                
+        occupancy = {key: (count / total_frames) * 100 for key, count in combined_counts.items()}
+        occupancy_data = {'resid1': [], 'resname1': [], 'resid2': [], 'resname2': [], 'atom1_name': [], 'atom2_name': [], 'occupancy': []}
+
+        for key, percentage in sorted(occupancy.items()):
+            ((resid1, resname1), (resid2, resname2), atom1_name, atom2_name) = key
+
+            occupancy_data['resid1'].append(resid1)
+            occupancy_data['resname1'].append(resname1)
+            occupancy_data['resid2'].append(resid2)
+            occupancy_data['resname2'].append(resname2)
+            occupancy_data['atom1_name'].append(atom1_name)
+            occupancy_data['atom2_name'].append(atom2_name)
+            occupancy_data['occupancy'].append(percentage)
+       
+        occupancy_df = pd.DataFrame(occupancy_data)
+        occupancy_filename = ("interaction_occupancy.csv" if self.mode == "inter" else f"interaction_occupancy_group{self.group_ids[0]}.csv")
+        occupancy_path = self.output_dir / occupancy_filename
+
+        occupancy_df.to_csv(occupancy_path, index=False)
+        logger.info(f"Interaction occupancy results saved to {occupancy_path}")
 
         # Keep only interactions that occur in every frame
         consistent_pairs = {k: v for k, v in combined_counts.items() if v == total_frames}
@@ -278,10 +300,7 @@ class ProteinInteractionAnalyzer:
             data['Group2_atom'] = y_atoms
 
         df = pd.DataFrame(data)
-        filename = self.output_file or (
-            "consistent_residue_pairs.csv" if self.mode == "inter"
-            else f"consistent_residue_pairs_group{self.group_ids[0]}.csv"
-        )
+        filename = self.output_file or ("consistent_residue_pairs.csv" if self.mode == "inter" else f"consistent_residue_pairs_group{self.group_ids[0]}.csv")
         output_path = self.gro_file.parent / filename
         df.to_csv(output_path, index=False)
         logger.info(f"Analysis complete. Results saved to {output_path}")
